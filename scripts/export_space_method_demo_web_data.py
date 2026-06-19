@@ -119,7 +119,7 @@ def synthesis_block(row: dict) -> dict:
         "evidence_count": row.get("evidence_count", len(evidence)),
         "evidence_used": row.get("evidence_used", len(evidence)),
         "copied_from_evidence": bool(row.get("copied_from_evidence", False)),
-        "evidence": [short_evidence(ev) for ev in evidence[:6]],
+        "evidence": [short_evidence(ev) for ev in evidence],
     }
 
 
@@ -147,13 +147,13 @@ def aspect_payload(aspect: str, split: str, rows: dict[str, list[dict]]) -> dict
     return {
         "aspect": aspect,
         "gold": [],
-        "shared_evidence": [short_evidence(row) for row in rows_for(rows["base"], aspect)[:6]],
-        "keyword_evidence": [short_evidence(row) for row in rows_for(rows["kw"], aspect)[:6]],
-        "bert_evidence": [short_evidence(row) for row in rows_for(rows["bert"], aspect)[:6]],
+        "shared_evidence": [short_evidence(row) for row in rows_for(rows["base"], aspect)],
+        "keyword_evidence": [short_evidence(row) for row in rows_for(rows["kw"], aspect)],
+        "bert_evidence": [short_evidence(row) for row in rows_for(rows["bert"], aspect)],
         "methods": {
             "m1": {
                 "output": m1_text,
-                "evidence": [short_evidence(row) for row in rows_for(rows["base"], aspect)[:6]],
+                "evidence": [short_evidence(row) for row in rows_for(rows["base"], aspect)],
             },
             "m2": {
                 "output": m2_text,
@@ -175,11 +175,36 @@ def aspect_payload(aspect: str, split: str, rows: dict[str, list[dict]]) -> dict
     }
 
 
+def merge_existing_evidence(aspect_block: dict, existing_payload: dict) -> dict:
+    previous_aspects = existing_payload.get("aspects") or []
+    previous = next(
+        (item for item in previous_aspects if item.get("aspect") == aspect_block.get("aspect")),
+        {},
+    )
+    for key in ("shared_evidence", "keyword_evidence", "bert_evidence"):
+        if not aspect_block.get(key) and previous.get(key):
+            aspect_block[key] = previous[key]
+
+    previous_methods = previous.get("methods") or {}
+    methods = aspect_block.get("methods") or {}
+    if not methods.get("m1", {}).get("evidence") and previous_methods.get("m1", {}).get("evidence"):
+        methods["m1"]["evidence"] = previous_methods["m1"]["evidence"]
+    for method in ("m2", "m3", "m4"):
+        if method not in methods or method not in previous_methods:
+            continue
+        for key, value in previous_methods[method].items():
+            if key.endswith("synthesis") and not methods[method].get(key, {}).get("evidence"):
+                methods[method][key]["evidence"] = value.get("evidence") or []
+    return aspect_block
+
+
 def main() -> None:
     entity = find_entity()
     split = "test"
     reviews = entity.get("reviews") or []
     summaries = entity.get("summaries") or {}
+    out_path = os.path.join(REPO, "web/public/data/space_method_demo.json")
+    existing_payload = read_json(out_path) if os.path.isfile(out_path) else {}
     rows = {
         "base": read_jsonl(os.path.join(REPO, "outputs/space_eval_4method_threshold_evidence.jsonl")),
         "kw": read_jsonl(os.path.join(REPO, "outputs/space_eval_4method_kw_threshold_evidence.jsonl")),
@@ -189,7 +214,10 @@ def main() -> None:
         "m4": read_jsonl(os.path.join(REPO, "outputs/space_eval_4method_m4_bert_synthesis_lines.jsonl")),
     }
 
-    aspects = [aspect_payload(aspect, split, rows) for aspect in SELECTED_ASPECTS]
+    aspects = [
+        merge_existing_evidence(aspect_payload(aspect, split, rows), existing_payload)
+        for aspect in SELECTED_ASPECTS
+    ]
     for aspect_block in aspects:
         aspect = aspect_block["aspect"]
         aspect_block["gold"] = [clean_text(s) for s in summaries.get(aspect, [])]
@@ -207,9 +235,9 @@ def main() -> None:
                 {
                     "review_id": review.get("review_id"),
                     "rating": review.get("rating"),
-                    "sentences": [clean_text(s) for s in (review.get("sentences") or [])[:5]],
+                    "sentences": [clean_text(s) for s in (review.get("sentences") or [])],
                 }
-                for review in reviews[:3]
+                for review in reviews
             ],
             "gold_overall": [clean_text(s) for s in summaries.get("general", [])],
         },
@@ -230,7 +258,6 @@ def main() -> None:
         "aspects": aspects,
     }
 
-    out_path = os.path.join(REPO, "web/public/data/space_method_demo.json")
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with io.open(out_path, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)

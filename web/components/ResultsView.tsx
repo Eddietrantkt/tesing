@@ -11,6 +11,7 @@ import {
   METHOD_META,
   METRIC_LABEL,
   SPACE_ASPECTS,
+  loadRougeData,
   type MethodId,
   type RougeComparison,
 } from "@/lib/space";
@@ -37,11 +38,7 @@ export function ResultsView() {
     let cancelled = false;
     setLoading(true);
     setError("");
-    fetch(`/data/rouge_space.json`, { cache: "no-store" })
-      .then((r) => {
-        if (!r.ok) throw new Error(`Failed to load (${r.status})`);
-        return r.json();
-      })
+    loadRougeData()
       .then((j) => {
         if (!cancelled) setData(j);
       })

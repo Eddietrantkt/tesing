@@ -7,6 +7,7 @@ import {
   COLOR_BG_LIGHT,
   COLOR_RING,
   COLOR_TEXT,
+  loadMethodDemoData,
   type MethodId,
 } from "@/lib/space";
 
@@ -657,11 +658,7 @@ export function MethodDemoView() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/data/space_method_demo.json", { cache: "no-store" })
-      .then((res) => {
-        if (!res.ok) throw new Error(`Failed to load demo data (${res.status})`);
-        return res.json();
-      })
+    loadMethodDemoData<DemoData>()
       .then((json) => {
         if (!cancelled) {
           setData(json);

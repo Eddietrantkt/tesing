@@ -142,8 +142,35 @@ export const COLOR_RING: Record<string, string> = {
   violet: "ring-violet-300",
 };
 
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+
+async function fetchJson<T>(apiPath: string, staticPath: string): Promise<T> {
+  if (API_BASE) {
+    const apiUrl = `${API_BASE}${apiPath}`;
+    try {
+      const apiRes = await fetch(apiUrl, { cache: "no-store" });
+      if (apiRes.ok) return apiRes.json();
+      console.warn(`API load failed for ${apiUrl}: ${apiRes.status}`);
+    } catch (error) {
+      console.warn(`API load failed for ${apiUrl}`, error);
+    }
+  }
+
+  const staticRes = await fetch(staticPath, { cache: "no-store" });
+  if (!staticRes.ok) {
+    throw new Error(`Failed to load ${staticPath} (${staticRes.status})`);
+  }
+  return staticRes.json();
+}
+
 export async function loadSpaceData(): Promise<SpaceData> {
-  const res = await fetch("/data/space_4method.json", { cache: "no-store" });
-  if (!res.ok) throw new Error(`Failed to load SPACE data (${res.status})`);
-  return res.json();
+  return fetchJson<SpaceData>("/api/space", "/data/space_4method.json");
+}
+
+export async function loadRougeData(): Promise<RougeComparison> {
+  return fetchJson<RougeComparison>("/api/rouge/space", "/data/rouge_space.json");
+}
+
+export async function loadMethodDemoData<T>(): Promise<T> {
+  return fetchJson<T>("/api/demo", "/data/space_method_demo.json");
 }

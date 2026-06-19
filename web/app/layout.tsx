@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Aspect-Based Sentiment Summarization for the Hotel Domain",
+  title: "HotelInsight | Architectural Analytics Dashboard",
   description:
-    "Aspect-based sentiment summarization for the hotel domain — 4-method comparison on the SPACE benchmark.",
+    "Aspect-based hotel review summarization with pipeline-level evidence tracing.",
 };
 
 export default function RootLayout({
@@ -14,7 +14,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+      <body className="min-h-screen bg-[var(--surface-bright)] text-[var(--on-surface)] antialiased">
         {children}
       </body>
     </html>
